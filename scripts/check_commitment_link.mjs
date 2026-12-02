@@ -29,4 +29,9 @@ const bad = '<img src=x onerror=alert(1)>"';
 const out = JSON.stringify(escDeep({ employer_name: bad, n: 3, products: '["A & B"]' }, 'products')) + JSON.stringify(escDeep([bad, { name: bad, fees: [{ label: bad }] }]));
 ok('every value the Commitments tab and the Download print is escaped', !out.includes('<') && out.includes('&lt;img') && out.includes('[\\"A & B\\"]'));
 ok('the tab draws from the escaped copy', /rows\.map\(function\(raw\) \{[\s\S]{0,300}var c = escDeep\(raw, 'products'\)/.test(src.replace(/\r\n/g, '\n')) && /products = escDeep\(JSON\.parse\(raw\.products/.test(src));
+// 12-02-2026: no signer's name, no authorization (F-695 "signature needs no name").
+const before = db.prepare('SELECT COUNT(*) n FROM commitments').get().n;
+r = await post({ quoteNumber: 'TX261101-2222-C', authSigner: '  ', acceptedPrint: '' });
+ok('an authorization with no signer name is refused and saves nothing', /name/i.test(String(r.error)) && db.prepare('SELECT COUNT(*) n FROM commitments').get().n === before);
+ok('the page asks for the name before sending', /if\(!authSigner\)\{[^}]*type your name/.test(readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8')));
 console.log(fail ? `\n${fail} failed` : '\ncheck_commitment_link: all passed'); process.exit(fail ? 1 : 0);

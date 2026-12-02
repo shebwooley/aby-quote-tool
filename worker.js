@@ -2431,6 +2431,9 @@ async function handleSaveCommitment(request, env, ctx) {
     quoteId        = '',
     shareToken     = '',
   } = body;
+  // 12-02-2026 (F-695, 11-23 review: "signature needs no name"): an authorization with no signer's name is refused;
+  // the page asks for it first, this stops a copy whose check was skipped. Old downloaded forms carry the name too.
+  if (!String(authSigner || acceptedPrint || '').trim()) return jsonResp({ error: 'Please type the name of the person signing.' }, 400);
 
   try {
     await env.DB.prepare(`
