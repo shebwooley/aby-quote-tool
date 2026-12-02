@@ -465,11 +465,11 @@ const RULES = [
         { productId: "aca", packageId: "fullLt100", extras },
         { productId: "aca", packageId: "selfLt100", extras },
       ]);
-      // selfLt100 is the pre-checked (cheapest) option at $1,250, plus $1,200 of extras.
+      // selfLt100 is the pre-checked (cheapest) option at $1,300, plus $1,200 of extras.
       // ⚠️ THE NOTE IS ASSERTED SEPARATELY FROM THE ROW, and it has to be: the row is NAMED
       // "…: additional services", so a loose `includes("additional services")` was satisfied by
       // the row and the note's own sabotage reported MISSED while nothing tested it.
-      return bigTotal(q.client) === moneyOf(A, 1250 + 1200)
+      return bigTotal(q.client) === moneyOf(A, 1300 + 1200)
           && q.client.includes('data-aby-row="aca-extras"')
           && q.client.includes("additional services elected on this quote, at the quantities entered");
     },
@@ -489,7 +489,7 @@ const RULES = [
       const picked = picks(q.client);
       return rows.indexOf("aca") !== -1 && rows.indexOf("aca-extras") !== -1
           // every option radio still carries ONLY its own service price
-          && picked.every((p) => p.annual === 1250 || p.annual === 3500);
+          && picked.every((p) => p.annual === 1300 || p.annual === 3300);
     },
   },
   {
@@ -511,7 +511,7 @@ const RULES = [
       const q = renderQuote(A, [{ productId: "aca", packageId: "fullLt100" }]);
       return q.client.indexOf("-extras") === -1
           && q.client.indexOf("additional services elected on this quote") === -1
-          && bigTotal(q.client) === moneyOf(A, 3500);
+          && bigTotal(q.client) === moneyOf(A, 3300);
     },
   },
   {

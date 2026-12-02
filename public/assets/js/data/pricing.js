@@ -262,8 +262,10 @@ ABYQuote.pricing = {
         // 🔴 PER-FORM SET BY NIELS AND APPROVED BY ERIC, 2026-08-26: "$475 + $2 per form filed
         // = commission 4%". It was $2.50. The BASE was already right.
         smallB_base: 475, smallB_perForm: 2.00,
-        fullLt100: 3500, fullMid: 3900, fullHigh: 4300, fullXL: 4750,
-        selfLt100: 1250, selfMid: 1675, selfHigh: 1950, selfXL: 2300
+        // 🔴 UP-TO-100 BANDS SET BY NIELS, 12-02-2026 (relayed by Eric): self service $1,300,
+        // full service $3,300 commissioned; $1,200 / $3,200 without commission. Other bands unchanged.
+        fullLt100: 3300, fullMid: 3900, fullHigh: 4300, fullXL: 4750,
+        selfLt100: 1300, selfMid: 1675, selfHigh: 1950, selfXL: 2300
       }),
       additionalFees: acaAdditionalFees(),
       notes: [
@@ -559,7 +561,8 @@ ABYQuote.pricing = {
         // Niels. ⛔ A figure with no VISIBLE provenance is not the same as a figure with none.
         // ⚠️ THE BASE NEVER MOVED: $450, a $25 discount against the commissioned $475.
         smallB_base: 450, smallB_perForm: 1.00,
-        fullLt100: 3300, fullMid: 3700, fullHigh: 4100, fullXL: 4550,   // fullXL: no no-comm source, matched to commissioned
+        // Up-to-100 bands per Niels 12-02-2026: full $3,200, self $1,200 (unchanged).
+        fullLt100: 3200, fullMid: 3700, fullHigh: 4100, fullXL: 4550,   // fullXL: no no-comm source, matched to commissioned
         selfLt100: 1200, selfMid: 1550, selfHigh: 1850, selfXL: 2200    // selfXL: same
       }),
       additionalFees: acaAdditionalFees(),

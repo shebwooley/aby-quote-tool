@@ -183,9 +183,9 @@ const RULES = [
     holds: (A) => {
       const c = A.pricing.TX.commissioned.aca.packages;
       const n = A.pricing.TX.noCommission.aca.packages;
-      return c.fullLt100.annualFee === 3500 && c.fullMid.annualFee === 3900
+      return c.fullLt100.annualFee === 3300 && c.fullMid.annualFee === 3900
           && c.fullHigh.annualFee === 4300 && c.fullXL.annualFee === 4750
-          && n.fullLt100.annualFee === 3300 && n.fullMid.annualFee === 3700
+          && n.fullLt100.annualFee === 3200 && n.fullMid.annualFee === 3700
           && n.fullHigh.annualFee === 4100 && n.fullXL.annualFee === 4550;
     },
   },

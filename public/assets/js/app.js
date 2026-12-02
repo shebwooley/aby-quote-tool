@@ -1230,7 +1230,7 @@
         if (hasRenewal && r.setupFee && r.setupFee.amount) fyv += Number(r.setupFee.amount) || 0;
         if (r.docsFee && r.docsFee.amount)     fyv += Number(r.docsFee.amount) || 0;
         // ⭐ `annualFee` is NOT a year-two charge -- it is the ENTIRE price of the products that
-        // have no setup at all (ERISA $425/$525, ACA $3,500-$4,750, POP docs-only $99), and Eric
+        // have no setup at all (ERISA $425/$525, ACA $3,300-$4,750, POP docs-only $99), and Eric
         // confirmed it RECURS: "for ERISA it should be a per-year charge, not one-time."
         // ⛔ Excluding it would value an ACA quote at ZERO, which is the largest ticket in the book.
         if (r.annualFee && r.annualFee.amount) fyv += Number(r.annualFee.amount) || 0;
