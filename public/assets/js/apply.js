@@ -30,7 +30,7 @@
   var API = adminMode ? '/api/admin/application?cid=' + encodeURIComponent(cid)
                       : '/api/q/' + encodeURIComponent(token) + '/application';
 
-  var state = { data: null, answers: {}, prefilled: {}, step: 0, readonly: false, saveTimer: null, saving: false, dirty: false, adminEdit: false };
+  var state = { data: null, answers: {}, prefilled: {}, cleared: [], step: 0, readonly: false, saveTimer: null, saving: false, dirty: false, adminEdit: false };
   var ADMIN_SAVE = '/api/admin/application/answers';
   function abyAdded(k) { return !!(state.data && state.data.abyAdded && state.data.abyAdded[k]); }
 
@@ -65,6 +65,7 @@
     state.data = d;
     state.readonly = adminMode || d.status === 'submitted';
     state.answers = d.answers || {};
+    state.cleared = Array.isArray(d.cleared) ? d.cleared.slice() : [];
     // PREFILL NEVER OVERWRITES: an answer anybody saved wins over what the authorization said.
     Object.keys(d.prefill || {}).forEach(function (k) {
       if (state.answers[k] === undefined && !isBlank(d.prefill[k])) {
@@ -578,6 +579,10 @@
   function set(k, v, redraw) {
     state.answers[k] = v;
     delete state.prefilled[k];
+    // Erasing an answer the authorization filled in is remembered, or the next load fills it back in (12-02-2026).
+    var offered = state.data && state.data.prefill && !isBlank(state.data.prefill[k]);
+    state.cleared = state.cleared.filter(function (x) { return x !== k; });
+    if ((offered || state.data && Array.isArray(state.data.cleared) && state.data.cleared.indexOf(k) >= 0) && isBlank(v)) state.cleared.push(k);
     state.dirty = true;
     scheduleSave();
     if (redraw) render();
@@ -601,6 +606,11 @@
   }
   function showSaved() { var s = document.getElementById('saved'); if (s) s.innerHTML = savedText(); }
 
+  // The answers plus the prefilled ones the employer erased on purpose (lib/application.js CLEARED_KEY).
+  function withCleared() {
+    return state.cleared.length ? Object.assign({}, state.answers, { _cleared: state.cleared.slice() }) : state.answers;
+  }
+
   function scheduleSave() {
     clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(saveNow, 900);
@@ -609,7 +619,7 @@
     clearTimeout(state.saveTimer);
     if (!state.dirty || state.saving) return;
     state.saving = true; state.dirty = false; showSaved();
-    var body = { answers: state.answers };
+    var body = { answers: withCleared() };
     if (adminMode) {
       var mine = {};
       Object.keys(state.answers).forEach(function (k) { if (!state.prefilled[k]) mine[k] = state.answers[k]; });
@@ -642,7 +652,7 @@
     var btn = document.getElementById('submitBtn');
     btn.disabled = true; btn.textContent = 'Submitting...';
     fetch(API + '/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answers: state.answers, submittedBy: name, submittedEmail: email, confirmed: true, signatureImage: sig }) })
+      body: JSON.stringify({ answers: withCleared(), submittedBy: name, submittedEmail: email, confirmed: true, signatureImage: sig }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); })
       .then(function (res) {
         if (res.status === 200 && res.body.ok) {
