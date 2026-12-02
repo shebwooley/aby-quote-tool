@@ -12,7 +12,9 @@ import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../worker.js', import.meta.url), 'utf8').split(String.fromCharCode(13)).join('');
 const a = src.indexOf('const ASSIST_MODEL');
 const b = src.indexOf('async function withAuth(', a);
-const block = src.slice(a, b);
+// 🔌 The AI switch (12-02-2026) reads the login list (aiPeople), which sits after withAuth, so it is lifted in too.
+const ids0 = src.indexOf('const ADMIN_IDENTITIES = [');
+const block = src.slice(ids0, src.indexOf('];', ids0) + 2) + '\n' + src.slice(a, b);
 
 const out = [];
 const ok = (n, c) => out.push([n, !!c]);
@@ -55,6 +57,13 @@ let r = await handle(req({ job: 'tidy-firms', ids: '7,8' }), { DB: stubDB(), ANT
 ok('the office login is refused', r.status === 403);
 r = await handle(req({ job: 'tidy-firms', ids: '7,8' }), { DB: stubDB() }, 'eric');
 ok('no key: 503 and the model is never called', r.status === 503 && calls === 0);
+// 🔌 THE AI SWITCH (Eric, 12-02-2026: "switch off the AI that's built in (but allow them to plug it back in)").
+r = await handle(req({ job: 'ask', question: 'hi' }), { DB: stubDB(), ANTHROPIC_API_KEY: 'k', AI_ASSISTANT: 'off' }, 'eric');
+ok('switched off with a key still there: 503, says off, the model is never called', r.status === 503 && r.data.off === true && calls === 0);
+r = await handle(req({ job: 'ask', question: 'hi' }), { DB: stubDB(), ANTHROPIC_API_KEY: 'k', AI_PEOPLE: 'niels' }, 'eric');
+ok('AI_PEOPLE=niels: Eric is refused and the model is never called', r.status === 403 && calls === 0);
+r = await handle(req({ job: 'nope' }), { DB: stubDB(), ANTHROPIC_API_KEY: 'k', AI_PEOPLE: 'niels,office' }, 'office');
+ok('AI_PEOPLE can let the office login in (it gets past the person check)', r.status === 400);
 r = await handle(req({ job: 'nope' }), { DB: stubDB(), ANTHROPIC_API_KEY: 'k' }, 'niels');
 ok('an unknown job is refused', r.status === 400);
 r = await handle(req({ job: 'followup', key: 'b@x.com' }), { DB: stubDB(), ANTHROPIC_API_KEY: 'k' }, 'eric');

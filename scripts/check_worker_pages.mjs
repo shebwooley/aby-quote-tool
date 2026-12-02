@@ -141,6 +141,8 @@ const PAGES = ["adminHTML", "adminBrokersHTML", "adminRatesHTML",
                "adminGuideHTML",
                // F-603 (10-06-2026): Ask Claude, the menu's one place to ask the assistant.
                "adminAskHTML",
+               // 12-02-2026: what /admin/ask shows when the AI is unplugged (aiState in worker.js).
+               "adminAskOffHTML",
                // 10-16-2026: the Forms page (More menu). Reads the applications' FORMS_LIBRARY, imported as `Questions`.
                "adminFormsHTML"];
 
@@ -254,6 +256,15 @@ function runAll(text) {
     bad++;
   }
   const flat = text.replace(/\r\n/g, "\n");
+  // 🔌 THE AI SWITCH (12-02-2026). AI_ON is a module `let` set at the top of every request, and the off page names two
+  // one-line consts; the slicer below only knows multi-line shapes, so these are read straight off their lines.
+  // Pages render with the AI ON (every door present, the fuller page); the off page is its own entry in PAGES.
+  globalThis.AI_ON = true;
+  for (const [nm, re] of [["ASSIST_MODEL", /\nconst ASSIST_MODEL = '([^']+)';/], ["ASSIST_MONTHLY_CAP_USD", /\nconst ASSIST_MONTHLY_CAP_USD = (\d+);/]]) {
+    const m = re.exec(flat);
+    if (!m) { console.log("  FAIL prelude: " + nm + " not found at module scope in worker.js"); bad++; continue; }
+    globalThis[nm] = nm === "ASSIST_MODEL" ? m[1] : Number(m[1]);
+  }
   // ⚠️ ORDER MATTERS: a declaration that reads another must come after it.
   for (const decl of ["const PRODUCT_SHORT = ", "const PRODUCT_NAME_TO_ID = ", "function shortProductName(",
                       "const ADMIN_HEADER_CSS = ", "const ABY_ADMIN_LINKS = ", "function abyAdminNav(",
@@ -267,7 +278,9 @@ function runAll(text) {
                       // with the default wording and escapes it on the way in, so the page now depends
                       // on both. SIXTH time this prelude has recorded "not defined" meaning "not in
                       // this list" - and it caught it on the first run again.
-                      "function esc(", "const ABY_INVITE_EMAIL_DEFAULT = "]) {
+                      "function esc(", "const ABY_INVITE_EMAIL_DEFAULT = ",
+                      // 🆕 12-02-2026: the two pages that load the assistant's screen half add its hide rule.
+                      "function aiOffStyle("]) {
     const at = flat.indexOf("\n" + decl);
     const isFn = decl.startsWith("function");
     // ⚠️ A const may be an OBJECT or an ARRAY, so both closers are tried and the NEARER one wins.

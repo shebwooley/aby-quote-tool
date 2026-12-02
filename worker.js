@@ -107,6 +107,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
+    AI_ON = aiState(env).on;   // 🔌 the AI switch (aiState): read before any page is drawn
 
     // SEND www TO THE APEX (F-449). A broker could not open a quote link in Microsoft Edge and got
     // DNS_PROBE_FINISHED_NXDOMAIN, while the same link opened in Chrome. Measured 2026-08-28:
@@ -439,7 +440,7 @@ export default {
     // ── Admin page ──────────────────────────────────────────────────────────────
     // F-603: Ask Claude, one page reached from the menu on every admin screen.
     if (path === '/admin/ask') {
-      return withAuth(request, env, () => new Response(adminAskHTML(ASSIST_MONTHLY_CAP_USD), {
+      return withAuth(request, env, () => new Response(AI_ON ? adminAskHTML(aiCap(env)) : adminAskOffHTML(aiState(env).why), {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }));
     }
     if (path === '/admin/today') {
@@ -2963,6 +2964,43 @@ async function withSessionGuard(resp) {
 // ============================================================================================
 const ASSIST_MODEL = 'claude-sonnet-5-5';
 const ASSIST_PEOPLE = ['eric', 'niels'];
+
+// 🔌 THE AI SWITCH (Eric, 12-02-2026: "be able to switch off the AI that's built in (but allow them to plug it back in)").
+// The assistant runs ONLY when BOTH are true: the Worker has a model key (secret ANTHROPIC_API_KEY), and the setting
+// AI_ASSISTANT is not "off". Unplugged, the menu item, the quote log's question box and every "Ask Claude about these"
+// button disappear, the Ask Claude page says how to plug it back in, the route refuses, and nothing is sent to any AI
+// company. Every other part of the tool is untouched: quoting, the log, the CRM, email, uploads.
+// ⭐ PLUGGING IT BACK IN IS SETTINGS ONLY, NO CODE: put the owner's own key in ANTHROPIC_API_KEY (and remove AI_ASSISTANT
+// or set it to "on"). Optional settings, each falling back to the value above when blank:
+//   AI_PEOPLE          which logins may use it, comma-separated: eric, niels, office   (default eric,niels)
+//   AI_MODEL           the model name                                                  (default ASSIST_MODEL)
+//   AI_MONTHLY_CAP_USD the monthly spending stop, in dollars                           (default ASSIST_MONTHLY_CAP_USD)
+// ⚠️ The cap is ESTIMATED at ASSIST_PRICE (Sonnet list prices). A different model has different prices; check them.
+function aiState(env) {
+  const hasKey = !!(env && env.ANTHROPIC_API_KEY);
+  const off = String((env && env.AI_ASSISTANT) || '').trim().toLowerCase() === 'off';
+  return { on: hasKey && !off, why: off ? 'switched-off' : (hasKey ? '' : 'no-key') };
+}
+function aiPeople(env) {
+  const raw = String((env && env.AI_PEOPLE) || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+  const known = ADMIN_IDENTITIES.map((i) => i.who);
+  const list = raw.filter((w) => known.includes(w));
+  return list.length ? list : ASSIST_PEOPLE;
+}
+function aiModel(env) { return String((env && env.AI_MODEL) || '').trim() || ASSIST_MODEL; }
+function aiCap(env) {
+  const n = Number(env && env.AI_MONTHLY_CAP_USD);
+  return Number.isFinite(n) && n > 0 ? n : ASSIST_MONTHLY_CAP_USD;
+}
+const AI_OFF_MESSAGE = 'Ask Claude is switched off on this site. Nothing was sent to any AI company.';
+// ⭐ abyAdminNav and the page templates have no env, so the switch is read once at the top of every request into this.
+// Safe to share across requests: every request in one Worker isolate sees the same settings.
+let AI_ON = false;
+// What a page adds when the AI is unplugged: hides every Ask Claude door, including the tidy screens' buttons that the
+// page's own script draws later.
+function aiOffStyle() {
+  return AI_ON ? '' : '<style>[data-assist],.aa-claude,#aaLogBox{display:none !important}</style>';
+}
 // ⛔ NO 'followup' JOB ANY MORE. Eric, 10-06-2026, after using it: "this feature doesn't really help me. I know how to
 // write an email. What came up doesn't sound like me at all" - and it listed quotes from 2023 and 2025, because its lookup
 // took every pending quote under the firm instead of Today's 90-day window. The draft job, its door and its lookup
@@ -3109,7 +3147,7 @@ async function assistFacts(env, job, ids, key) {
 async function handleAssistUsage(env) {
   const month = new Date().toISOString().slice(0, 7);
   try {
-    return jsonResp({ month, spent: await assistSpent(env, month), cap: ASSIST_MONTHLY_CAP_USD });
+    return jsonResp({ month, spent: await assistSpent(env, month), cap: aiCap(env), on: aiState(env).on });
   } catch (e) {
     return jsonResp({ error: 'Could not read the usage.' }, 500);
   }
@@ -3232,8 +3270,8 @@ function assistHistory(raw) {
 }
 
 async function handleAdminAssistant(request, env, who) {
-  if (!ASSIST_PEOPLE.includes(who)) return jsonResp({ error: 'The assistant is for Eric and Niels for now.' }, 403);
-  if (!env.ANTHROPIC_API_KEY) return jsonResp({ error: "The assistant is not switched on yet. It needs ABY's model key added to the Worker." }, 503);
+  if (!aiState(env).on) return jsonResp({ error: AI_OFF_MESSAGE, off: true }, 503);
+  if (!aiPeople(env).includes(who)) return jsonResp({ error: 'Ask Claude is not turned on for this login.' }, 403);
   let body;
   try { body = await request.json(); } catch { return jsonResp({ error: 'Bad request' }, 400); }
   const job = String(body.job || '');
@@ -3247,8 +3285,8 @@ async function handleAdminAssistant(request, env, who) {
   if (job === 'ask' && !question) return jsonResp({ error: 'Type a question first.' }, 400);
   if (job.startsWith('tidy') && ids.length < 1) return jsonResp({ error: 'Nothing to look at.' }, 400);
   const month = new Date().toISOString().slice(0, 7);
-  if (await assistSpent(env, month) >= ASSIST_MONTHLY_CAP_USD) {
-    return jsonResp({ error: "This month's $" + ASSIST_MONTHLY_CAP_USD + ' limit for the assistant is used up. It starts again on the 1st.' }, 429);
+  if (await assistSpent(env, month) >= aiCap(env)) {
+    return jsonResp({ error: "This month's $" + aiCap(env) + ' limit for the assistant is used up. It starts again on the 1st.' }, 429);
   }
 
   let first;
@@ -3277,7 +3315,7 @@ async function handleAdminAssistant(request, env, who) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: ASSIST_MODEL, max_tokens: 1500, system: assistSystem(job, who), tools, messages }),
+      body: JSON.stringify({ model: aiModel(env), max_tokens: 1500, system: assistSystem(job, who), tools, messages }),
     });
     if (!res.ok) {
       const t = await res.text().catch(() => '');
@@ -3290,7 +3328,7 @@ async function handleAdminAssistant(request, env, who) {
     if (msg.stop_reason !== 'tool_use' || !uses.length || turn === ASSIST_MAX_TURNS - 1) {
       const text = content.filter((c) => c.type === 'text').map((c) => c.text).join('\n').trim();
       return jsonResp({ ok: true, job, text: text || 'No answer came back.', looked, proposals,
-        usage: { month, spent: await assistSpent(env, month), cap: ASSIST_MONTHLY_CAP_USD } });
+        usage: { month, spent: await assistSpent(env, month), cap: aiCap(env) } });
     }
     messages.push({ role: 'assistant', content });
     const results = [];
@@ -11920,7 +11958,7 @@ ${abyAdminNav('/admin/brokers')}
    await loadMkt();
    openFirm(id);
  }
-</script><script src="/assets/js/admin-assist.js"></script></body></html>`;
+</script>${aiOffStyle()}<script src="/assets/js/admin-assist.js"></script></body></html>`;
 }
 
 // The rate viewer. Reads the SAME pricing.js the quote tool uses, loaded as a script, so there is
@@ -17035,6 +17073,41 @@ function adminAskHTML(cap) {
     '</body></html>';
 }
 
+/*
+ * /admin/ask WHEN THE AI IS UNPLUGGED (aiState, 12-02-2026). The menu no longer links here, but a bookmark still lands,
+ * so it says plainly what is off and how to plug it back in. No AI is called and nothing is read from the database.
+ */
+function adminAskOffHTML(why) {
+  const reason = why === 'switched-off'
+    ? 'It is switched off in the site&rsquo;s settings (AI_ASSISTANT is set to &ldquo;off&rdquo;).'
+    : 'The site has no AI key, so nothing is sent to any AI company.';
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>Ask Claude is off &mdash; ABY admin</title><style>' +
+    '*{box-sizing:border-box} body{margin:0;font:16px/1.6 -apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6f9;color:#111}' +
+    ADMIN_HEADER_CSS +
+    'main{max-width:46em;margin:26px auto 80px;padding:0 22px}' +
+    '.card{background:#fff;border:1px solid #c9d6e6;border-radius:10px;padding:24px 26px}' +
+    'h2{font-size:24px;margin:0 0 8px;color:#111} ol{padding-left:22px} li{margin:4px 0} code{background:#f1f3f6;padding:1px 5px;border-radius:4px}' +
+    '</style></head><body>' +
+    abyAdminNav('/admin/ask') +
+    '<main><div class="card">' +
+    '<h2>Ask Claude is switched off</h2>' +
+    '<p>' + reason + ' Everything else on the site works as usual.</p>' +
+    '<p><b>To plug it back in</b> (whoever looks after the site&rsquo;s Cloudflare account):</p><ol>' +
+    '<li>Get an API key from your own account at console.anthropic.com (that account pays for what is used).</li>' +
+    '<li>In Cloudflare: Workers &amp; Pages &rarr; aby-quote-tool &rarr; Settings &rarr; Variables and Secrets, add a ' +
+    '<b>Secret</b> named <code>ANTHROPIC_API_KEY</code> with that key.</li>' +
+    '<li>If a variable named <code>AI_ASSISTANT</code> is there with the value <code>off</code>, delete it or change it to <code>on</code>.</li>' +
+    '<li>Save and deploy. Ask Claude comes back in the menu, on the quote log and on the tidy screens.</li></ol>' +
+    '<p>Optional settings: <code>AI_PEOPLE</code> (which logins may use it, for example <code>niels</code>), ' +
+    '<code>AI_MONTHLY_CAP_USD</code> (the monthly spending stop; ' + ASSIST_MONTHLY_CAP_USD + ' if blank), ' +
+    '<code>AI_MODEL</code> (the model name; ' + ASSIST_MODEL + ' if blank).</p>' +
+    '</div></main>' +
+    '<script>function logout(){fetch("/api/admin/logout",{method:"POST"}).then(function(){location.href="/admin"})}</script>' +
+    '</body></html>';
+}
+
 const ABY_ADMIN_LINKS = [
   { href: '/aby',              label: 'Run a quote',          cls: 'act',
     title: 'Run a quote as ABY, with the internal price adjustments' },
@@ -17173,8 +17246,10 @@ function abyAdminNav(here) {
     return '<a href="' + l.href + '"' + (cls ? ' class="' + cls + '"' : '') +
            (l.title ? ' title="' + l.title + '"' : '') + '>' + l.label + '</a>';
   };
-  const main = ABY_ADMIN_LINKS.filter((l) => !l.more);
-  const more = ABY_ADMIN_LINKS.filter((l) => l.more);
+  // 🔌 Unplugged (aiState), the menu has no Ask Claude item at all.
+  const links = ABY_ADMIN_LINKS.filter((l) => AI_ON || l.href !== '/admin/ask');
+  const main = links.filter((l) => !l.more);
+  const more = links.filter((l) => l.more);
   // A details element opens and closes with no script. On one of its own pages, More is marked as where you are.
   const moreHtml = more.length
     ? '<details class="more"><summary' + (more.some((l) => l.href === here) ? ' class="here"' : '') + '>More &#9662;</summary>' +
@@ -19261,7 +19336,7 @@ ${abyAdminNav('/admin')}
 <!-- F-603: ask Claude about the quote log. Eric and Niels only; it reads and answers, it changes nothing.
      IN CLAUDE'S ORANGE ON PURPOSE (Eric, 10-06-2026: "I need it to be much more obvious that we're asking AI for help"):
      the outline is Claude's #D97757; the button is the deeper #A84E2C so its white text reads (5.5:1). -->
-<div style="margin:.6rem 0 .8rem;display:flex;gap:8px;align-items:center;border:2px solid #D97757;border-radius:8px;padding:7px 8px;background:#fff" data-assist-line>
+<div id="aaLogBox" style="margin:.6rem 0 .8rem;display:${AI_ON ? 'flex' : 'none'};gap:8px;align-items:center;border:2px solid #D97757;border-radius:8px;padding:7px 8px;background:#fff" data-assist-line>
   <input id="aaQuestion" type="text" placeholder="Ask Claude about the quote log - for example, which firms quoted most this year but bought nothing" style="flex:1;padding:.5rem .65rem;border:1px solid #D97757;border-radius:6px;font-size:16px;color:#111;background:#fff">
   <button class="aa-claude" data-assist="ask">Ask Claude</button>
 </div>
@@ -21461,6 +21536,7 @@ async function deleteCommitment(id) {
   }
 }
 </script>
+${aiOffStyle()}
 <script src="/assets/js/admin-assist.js"></script>
 </body>
 </html>`;

@@ -31,9 +31,9 @@ const refuse = ['DELETE FROM quotes', 'UPDATE quotes SET status = 1', 'INSERT IN
 for (const q of refuse) ok('refuses: ' + (q.trim() || '(empty)'), assistLookupSafe(q) === null);
 
 ok('only Eric and Niels may use it', /const ASSIST_PEOPLE = \['eric', 'niels'\];/.test(src));
-ok('and the handler checks it first', /if \(!ASSIST_PEOPLE\.includes\(who\)\) return jsonResp/.test(src));
+ok('and the handler checks the person (from AI_PEOPLE, else Eric and Niels)', /if \(!aiPeople\(env\)\.includes\(who\)\) return jsonResp/.test(src) && /return list\.length \? list : ASSIST_PEOPLE;/.test(src));
 ok('the route hands the handler WHO', src.includes("withAuth(request, env, (who) => handleAdminAssistant(request, env, who))"));
-ok('a missing key says so before anything else', /if \(!env\.ANTHROPIC_API_KEY\) return jsonResp/.test(src));
+ok('unplugged (no key, or AI_ASSISTANT off) it refuses before anything else', /handleAdminAssistant\(request, env, who\) \{\n\s+if \(!aiState\(env\)\.on\) return jsonResp\(\{ error: AI_OFF_MESSAGE/.test(src));
 const tools = src.slice(src.indexOf('const tools = [{', src.indexOf('async function handleAdminAssistant')), src.indexOf('const messages = ', src.indexOf('async function handleAdminAssistant')));
 ok('its only tool is the lookup', (tools.match(/name: '/g) || []).length === 1 && tools.includes("name: 'look_up'"));
 ok('every lookup goes through the gate', /const safe = assistLookupSafe\(sql\);/.test(src));
@@ -47,7 +47,7 @@ ok('door: the question box on the quote log', src.includes('id="aaQuestion"') &&
 ok('the screen half is loaded by the three pages that ask (tidy, quote log, Ask Claude)', (src.match(/<script src="\/assets\/js\/admin-assist\.js"><\/script>/g) || []).length === 3);
 // Eric, 10-06-2026: "add an Ask Claude button to the menu ... one place we could click."
 ok('the menu has Ask Claude, in orange', src.includes("{ href: '/admin/ask',        label: 'Ask Claude',            cls: 'claude',"));
-ok('and it routes to its page behind the login', /path === '\/admin\/ask'\) \{\n\s+return withAuth\(request, env, \(\) => new Response\(adminAskHTML\(ASSIST_MONTHLY_CAP_USD\)/.test(src));
+ok('and it routes to its page behind the login (the off page when unplugged)', /path === '\/admin\/ask'\) \{\n\s+return withAuth\(request, env, \(\) => new Response\(AI_ON \? adminAskHTML\(aiCap\(env\)\) : adminAskOffHTML\(aiState\(env\)\.why\)/.test(src));
 ok('the page asks with the ask job', /function adminAskHTML[\s\S]*?data-assist="ask">Ask Claude<\/button>/.test(src));
 ok('the orange menu item is styled on the admin pages and on /aby', src.includes('header a.claude{background:#A84E2C') && src.includes('.aby-adminbar nav a.claude{background:#A84E2C'));
 const client = readFileSync(new URL('../public/assets/js/admin-assist.js', import.meta.url), 'utf8');
@@ -62,8 +62,8 @@ ok('the buttons are the readable deeper orange', client.includes('.aa-claude{bac
 
 // Eric, 10-06-2026: "it won't keep track and tell us how much we've used will it?"
 ok('the usage route exists behind the login', src.includes("path === '/api/admin/assistant/usage' && method === 'GET') return withAuth("));
-ok('each answer reports the month so far', /usage: \{ month, spent: await assistSpent\(env, month\), cap: ASSIST_MONTHLY_CAP_USD \}/.test(src));
-ok('the Ask Claude page has the usage line, and the cap is not typed twice', src.includes('<b id="aaUsage"></b>') && src.includes("It stops at $' + cap + ' a month") && src.includes('adminAskHTML(ASSIST_MONTHLY_CAP_USD)'));
+ok('each answer reports the month so far', /usage: \{ month, spent: await assistSpent\(env, month\), cap: aiCap\(env\) \}/.test(src));
+ok('the Ask Claude page has the usage line, and the cap is not typed twice', src.includes('<b id="aaUsage"></b>') && src.includes("It stops at $' + cap + ' a month") && src.includes('adminAskHTML(aiCap(env))'));
 ok('the page fills it in', client.includes("'Used this month: ' + money(u.spent)") && client.includes("fetch('/api/admin/assistant/usage')"));
 
 // A CONVERSATION (Eric, 10-06-2026: "I sort of wish that it looked a little more like chatting with Claude or ChatGPT").
@@ -88,6 +88,29 @@ ok('Copy conversation is on the page and copies the turns, no AI', src.includes(
 // FIRM FAMILIES (Eric, 10-06-2026: "MHBT was purchased by MMA. Why is it still showing up on this list?").
 ok('Claude is told what succeeded / alias / division mean', src.includes("'succeeded' = this firm was bought by, or became, the parent"));
 ok('and to judge a firm by its whole family, never calling a bought firm quiet', src.includes('count the FAMILY: the top firm plus every firm whose parent_id is it') && src.includes('A firm that was succeeded'));
+
+// 🔌 THE AI SWITCH (Eric, 12-02-2026: "switch off the AI that's built in (but allow them to plug it back in)").
+const fnSrc = (name) => { const s = src.indexOf('function ' + name + '('); return s < 0 ? '' : src.slice(s, src.indexOf('\n}\n', s) + 3); };
+const ids = src.slice(src.indexOf('const ADMIN_IDENTITIES = ['), src.indexOf('];', src.indexOf('const ADMIN_IDENTITIES = [')) + 2);
+const sw = new Function("const ASSIST_MODEL = 'm-default'; const ASSIST_PEOPLE = ['eric', 'niels']; const ASSIST_MONTHLY_CAP_USD = 20;\n" +
+  ids + '\n' + ['aiState', 'aiPeople', 'aiModel', 'aiCap'].map(fnSrc).join('\n') + '\nreturn { aiState, aiPeople, aiModel, aiCap };')();
+ok('switch: no key = off, said why', sw.aiState({}).on === false && sw.aiState({}).why === 'no-key');
+ok('switch: a key = on', sw.aiState({ ANTHROPIC_API_KEY: 'k' }).on === true);
+ok('switch: AI_ASSISTANT off beats a key', sw.aiState({ ANTHROPIC_API_KEY: 'k', AI_ASSISTANT: ' OFF ' }).on === false && sw.aiState({ ANTHROPIC_API_KEY: 'k', AI_ASSISTANT: 'off' }).why === 'switched-off');
+ok('switch: AI_ASSISTANT on (or anything else) with a key = on', sw.aiState({ ANTHROPIC_API_KEY: 'k', AI_ASSISTANT: 'on' }).on === true);
+ok('people: default Eric and Niels', sw.aiPeople({}).join() === 'eric,niels');
+ok('people: AI_PEOPLE names logins, unknown names dropped', sw.aiPeople({ AI_PEOPLE: 'Niels, office, bob' }).join() === 'niels,office');
+ok('people: all unknown falls back to the default, never to nobody or everybody', sw.aiPeople({ AI_PEOPLE: 'bob' }).join() === 'eric,niels');
+ok('model and cap: settings win, blanks and nonsense fall back', sw.aiModel({ AI_MODEL: ' x ' }) === 'x' && sw.aiModel({}) === 'm-default' &&
+  sw.aiCap({ AI_MONTHLY_CAP_USD: '50' }) === 50 && sw.aiCap({ AI_MONTHLY_CAP_USD: 'abc' }) === 20 && sw.aiCap({ AI_MONTHLY_CAP_USD: '0' }) === 20);
+ok('switch: read at the top of every request', /const method = request\.method;\n\s+AI_ON = aiState\(env\)\.on;/.test(src));
+ok('switch: the menu drops Ask Claude when off', src.includes("ABY_ADMIN_LINKS.filter((l) => AI_ON || l.href !== '/admin/ask')"));
+ok('switch: the quote log box hides when off', src.includes('<div id="aaLogBox" style="margin:.6rem 0 .8rem;display:${AI_ON ? \'flex\' : \'none\'};'));
+ok('switch: both template pages that load the screen half carry the hide rule', (src.match(/\$\{aiOffStyle\(\)\}\s*<script src="\/assets\/js\/admin-assist\.js">/g) || []).length === 2);
+ok('switch: the hide rule covers every door', fnSrc('aiOffStyle').includes('[data-assist],.aa-claude,#aaLogBox{display:none !important}'));
+ok('switch: the off page says how to plug it back in', fnSrc('adminAskOffHTML').includes('ANTHROPIC_API_KEY') && fnSrc('adminAskOffHTML').includes('AI_ASSISTANT'));
+ok('switch: the usage line says whether it is on', src.includes('cap: aiCap(env), on: aiState(env).on }'));
+ok('switch: nothing else calls the AI company', (src.match(/api\.anthropic\.com/g) || []).length === 1);
 
 let fail = 0;
 for (const [n, c] of out) { console.log((c ? 'ok    ' : 'FAIL  ') + n); if (!c) fail++; }
