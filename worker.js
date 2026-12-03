@@ -1975,7 +1975,7 @@ async function serveSharedQuote(token, env, request) {
   try {
     q = await env.DB.prepare(
       'SELECT quote_number, client_name, effective_date, broker_name, broker_agency, broker_phone, ' +
-      '       broker_email, commission_included, rep_name, products, resolved_pricing, agency_id, ' +
+      '       broker_email, commission_included, rep_name, rep_phone, rep_email, products, resolved_pricing, agency_id, ' +
       '       retired_at ' +
       'FROM quotes WHERE share_token = ?'
     ).bind(token).first();
@@ -2021,6 +2021,10 @@ async function serveSharedQuote(token, env, request) {
     brokerEmail: q.broker_email || '',
     commissionIncluded: !!q.commission_included,
     repName: q.rep_name || '',
+    // F-695 (11-23 review): a rep typed by hand matched no rep card, so the shared page printed "ABY Contact: ABY
+    // Benefits LLC" with no name, phone or email. The typed details travel too (all three are printed on the document).
+    repPhone: q.rep_phone || '',
+    repEmail: q.rep_email || '',
     products: q.products || '[]',
     readonly: true
   };
@@ -20246,6 +20250,8 @@ function detailHTML(q, products) {
     brokerEmail: q.broker_email || '',
     commissionIncluded: !!q.commission_included,
     repName: q.rep_name || '',
+    repPhone: q.rep_phone || '',
+    repEmail: q.rep_email || '',
     products: q.products || '[]',
     // ⭐⭐ THE PRICE ADJUSTMENT, CARRIED THROUGH THE RE-RUN (Eric, 2026-08-31).
     //

@@ -2104,6 +2104,15 @@
         }
       });
     }
+    // F-695 (11-23 review): the form says the rep's details "can still be edited manually", and a rep typed or edited
+    // by hand was lost - only the name was carried, and only a name matching a card was used. The saved details now
+    // fill the boxes, over a card's, unless the rep is locked (a broker's own ABY contact, set above).
+    if (state.repName) {
+      [['repName', state.repName], ['repPhone', state.repPhone], ['repEmail', state.repEmail]].forEach(function (f) {
+        var el = document.getElementById(f[0]);
+        if (el && !el.readOnly && f[1]) el.value = String(f[1]);
+      });
+    }
 
     // Products
     var productArr;
