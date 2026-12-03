@@ -20250,7 +20250,10 @@ function detailHTML(q, products) {
     // ⚠️ Eric's own words for what a re-run should be: "it should start as the exact same quote
     // (including any discounts), then we change from there."
     adjustment: q.adjustment || null,
-    adjustmentNote: q.adjustment_note || ''
+    adjustmentNote: q.adjustment_note || '',
+    // F-695 (11-23 review): the state was stored with the quote and the re-run dropped it, so an Outside Texas quote
+    // re-opened at Texas prices and the save then wrote TX over it. Read only by the /aby overlay, like the adjustment.
+    state: q.state || 'TX'
   });
   // 🔴🔴 /aby, NOT /. ERIC, 2026-08-31: "when I clicked re-run quote, it didn't re-run from
   // abyquotes.com/aby. It just did from abyquotes.com. So it did lose the discount and there was
@@ -21814,6 +21817,9 @@ const ABY_INTERNAL_JS = `
         window.ABY_ADJUSTMENT = adj;
         window.ABY_ADJ_NOTE = String(carried.adjustmentNote || '');
       }
+      // The state the quote was saved in (F-695, 11-23 review: a re-run dropped Outside Texas). Only a state on the list.
+      var carriedState = carried && String(carried.state || '');
+      if (STATES.some(function (s) { return s.code === carriedState; })) window.ABY_STATE = carriedState;
     }
   } catch (e) {}   // a re-run must open whether or not the carried state parses
 
@@ -22131,7 +22137,7 @@ const ABY_INTERNAL_JS = `
     var form = document.getElementById('quoteForm');
     var host = form || document.body;
 
-    var stateOpts = STATES.map(function (s) { return '<option value="' + s.code + '">' + s.name + ' (' + s.code + ')</option>'; }).join('');
+    var stateOpts = STATES.map(function (s) { return '<option value="' + s.code + '"' + (s.code === window.ABY_STATE ? ' selected' : '') + '>' + s.name + ' (' + s.code + ')</option>'; }).join('');
     var prods = (window.ABYQuote.products || []);
     var scopeOpts = '<option value="all">All products</option>' +
       prods.map(function (p) { return '<option value="' + p.id + '">' + (p.shortName || p.name || p.id) + '</option>'; }).join('');
