@@ -21894,6 +21894,10 @@ const ABY_INTERNAL_JS = `
         copy.monthlyFee.adjusted = true;
         // The tier no longer describes what is being charged, so stop printing it.
         copy.monthlyFee.tierLabel = '';
+        // F-695 (11-23 review): the employer's headcount box read the STANDARD rate off _m and re-priced a new count at
+        // it, beside an agreed total. A typed total is a figure for THIS count: any other count is ABY's to confirm.
+        var mt = copy.monthlyFee._m;
+        if (mt && mt.count != null) { mt.kind = 'flat'; mt.rate = p.monthlyFee; mt.min = 0; mt.lo = mt.count; mt.hi = mt.count; }
       }
       // A typed PER-PARTICIPANT rate. Unlike a typed total this survives a change in
       // headcount, which is the whole reason it exists: the price is rate times count,
@@ -21925,6 +21929,12 @@ const ABY_INTERNAL_JS = `
           var raw = p.monthlyRate * cnt;
           meta2.rate = p.monthlyRate;
           meta2.kind = 'pppm';
+          // F-695 (11-23 review): the headcount box kept the STANDARD minimum (or none, below a flat first band) and the
+          // standard band's edges, so a new count re-priced under the wrong floor or was sent to ABY although the agreed
+          // rate survives a headcount change by design. The box now uses the floor charged here, at any count.
+          meta2.min = floor;
+          meta2.lo = 0;
+          meta2.hi = null;
           copy.monthlyFee.amount = Math.round(Math.max(raw, floor) * 100) / 100;
           // money() drops the pence, and a RATE is quoted to the cent -- it printed the
           // agreed 3.50 as "3.5", which reads like a typo on an internal record.
