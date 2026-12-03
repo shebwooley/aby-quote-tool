@@ -8482,7 +8482,7 @@ ${abyAdminNav('/admin/brokers')}
            here instead of in the project's open-items register. Edit this text when one is done. -->
       <details style="margin:0 0 10px">
         <summary style="cursor:pointer;font-size:13.5px;color:#1a5c3a;font-weight:600">
-          Open items for Eric and Niels &mdash; 8 data clean-up and business questions (as of 12-02-2026)</summary>
+          Open items for Eric and Niels &mdash; 9 data clean-up and business questions (as of 12-02-2026)</summary>
         <ol style="margin:10px 0 0 18px;padding:0;font-size:13.5px;line-height:1.5">
           <li><strong>Firms with no state.</strong> Niels marks which of the 616 firms with no state are not in Texas.
             (Decided 12-02-2026: a broker who is also on the CE list gets one mark on their person record.)</li>
@@ -8500,6 +8500,9 @@ ${abyAdminNav('/admin/brokers')}
             eligibility.</li>
           <li><strong>Standard prices for larger groups.</strong> Niels is working on them; they get loaded into the quote
             tool when they arrive.</li>
+          <li><strong>State filing for small groups.</strong> The quote tool charges small groups the large-group price
+            ($500 for the first state, $350 for each more). A 2026 signed ABY proposal shows $275 per state, per EIN for
+            small groups. Which is right? The tool keeps $500 until Niels answers.</li>
         </ol>
       </details>
       <!-- TIDY UP. Shut by default: it is an occasional job and the list is the everyday thing.
