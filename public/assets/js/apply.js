@@ -65,6 +65,7 @@
     state.data = d;
     state.readonly = adminMode || d.status === 'submitted';
     state.answers = d.answers || {};
+    state.base = JSON.parse(JSON.stringify(state.answers));
     state.cleared = Array.isArray(d.cleared) ? d.cleared.slice() : [];
     // PREFILL NEVER OVERWRITES: an answer anybody saved wins over what the authorization said.
     Object.keys(d.prefill || {}).forEach(function (k) {
@@ -601,14 +602,27 @@
     if (adminMode && !state.saveError && !state.saving && state.data.abyUpdatedAt) return 'Saved ' + esc(usDate(state.data.abyUpdatedAt));
     if (state.saveError) return '<span class="saved err">' + esc(state.saveError) + '</span>';
     if (state.saving) return 'Saving...';
-    if (state.data && state.data.updatedAt) return 'Saved ' + esc(usDate(state.data.updatedAt));
+    var others = state.othersNote ? ' Someone else is also answering on this link; reload the page to see their answers.' : '';
+    if (state.data && state.data.updatedAt) return 'Saved ' + esc(usDate(state.data.updatedAt)) + others;
     return 'Your answers save as you go.';
   }
   function showSaved() { var s = document.getElementById('saved'); if (s) s.innerHTML = savedText(); }
 
+  // The questions this page changed since it last heard from the server (lib/application.js TOUCHED_KEY). The server
+  // changes only those, so two people on one link no longer erase each other's answers (Eric 12-02-2026: "Merge").
+  function touchedKeys() {
+    var base = state.base || {}, seen = {}, out = [];
+    Object.keys(state.answers).concat(Object.keys(base)).forEach(function (k) {
+      if (seen[k]) return; seen[k] = true;
+      if (JSON.stringify(state.answers[k]) !== JSON.stringify(base[k])) out.push(k);
+    });
+    return out;
+  }
   // The answers plus the prefilled ones the employer erased on purpose (lib/application.js CLEARED_KEY).
   function withCleared() {
-    return state.cleared.length ? Object.assign({}, state.answers, { _cleared: state.cleared.slice() }) : state.answers;
+    var out = Object.assign({}, state.answers, { _touched: touchedKeys() });
+    if (state.cleared.length) out._cleared = state.cleared.slice();
+    return out;
   }
 
   function scheduleSave() {
@@ -620,6 +634,7 @@
     if (!state.dirty || state.saving) return;
     state.saving = true; state.dirty = false; showSaved();
     var body = { answers: withCleared() };
+    var sent = JSON.parse(JSON.stringify(state.answers));
     if (adminMode) {
       var mine = {};
       Object.keys(state.answers).forEach(function (k) { if (!state.prefilled[k]) mine[k] = state.answers[k]; });
@@ -631,6 +646,8 @@
         state.saving = false;
         if (res.status === 200 && res.body.ok) {
           state.saveError = ''; state.data.updatedAt = res.body.updatedAt;
+          if (!adminMode) state.base = sent;
+          if (res.body.othersChanged) state.othersNote = true;
           if (adminMode) { state.data.abyUpdatedAt = res.body.updatedAt; state.data.abyAdded = res.body.abyAdded || {}; }   // tags refresh on the next step change; redrawing now would move the cursor out of the box being typed in
         }
         else { state.dirty = true; state.saveError = (res.body && res.body.message) || 'Not saved - please check your connection and try again.'; }
