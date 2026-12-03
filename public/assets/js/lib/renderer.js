@@ -904,17 +904,25 @@ ABYQuote.renderer = (function () {
       var extraRows = '';
       var firstResult = g.results[0];
       if (firstResult && firstResult.extraLines && firstResult.extraLines.length) {
+        var shownDiff = 0;   // what a signed quantity changed, so the total under the lines agrees with them
         extraRows = '<div class="elected-extras">' +
           firstResult.extraLines.map(function (l) {
+            // F-695 (11-23 review: "the extra-EIN quantity on the sign page does nothing"): the number the employer
+            // types now goes on the signed record ("<service>: 3 x $750.00 per additional EIN ... ($2,250)", built by
+            // abyElectedProducts), and a signed page shows the number that was signed, read-only.
+            var signedQty = signedExtraQty(pageOpts.signed, l.electedLabel);
+            var qty = signedQty != null ? signedQty : l.qty;
+            var amount = signedQty != null ? signedQty * Number(l.rate || 0) : l.amount;
+            shownDiff += amount - (Number(l.amount) || 0);
             return '<div class="elected-row" data-extra="' + esc(l.id) + '"' +
                      ' data-rate="' + esc(String(l.rate)) + '">' +
-              '<input type="number" min="0" step="1" class="elected-qty" value="' + esc(String(l.qty)) + '">' +
+              '<input type="number" min="0" step="1" class="elected-qty" value="' + esc(String(qty)) + '"' + (pageOpts.signed ? ' readonly' : '') + '>' +
               '<span class="elected-label">' + esc(l.electedLabel) + '</span>' +
-              '<span class="elected-amount">' + u.money(l.amount) + '</span>' +
+              '<span class="elected-amount">' + u.money(amount) + '</span>' +
             '</div>';
           }).join('') +
           '<div class="elected-total">Additional services total: ' +
-            '<strong class="elected-total-amount">' + u.money(firstResult.extrasTotal) + '</strong></div>' +
+            '<strong class="elected-total-amount">' + u.money((Number(firstResult.extrasTotal) || 0) + shownDiff) + '</strong></div>' +
         '</div>';
       }
       // The additional services selected on this quote, each one the employer can leave off. What is ticked goes on the
@@ -1149,6 +1157,20 @@ ABYQuote.renderer = (function () {
     return name + ': ' + f.label + ' (' + feePrice(f) + ')';
   }
   // Is this row on the signed record? An unsigned quote, or a signature from before the record was read back, keeps all.
+  // The quantity a signature recorded for one elected line, or null (none recorded: an older signature, or a line left at 0).
+  function signedExtraQty(signed, electedLabel) {
+    if (!signed || !Array.isArray(signed.products) || !electedLabel) return null;
+    var mark = ' x ' + electedLabel + ' (';
+    for (var i = 0; i < signed.products.length; i++) {
+      var x = typeof signed.products[i] === 'string' ? signed.products[i] : '';
+      var at = x.indexOf(mark);
+      if (at < 0) continue;
+      var n = Number(x.slice(x.lastIndexOf(': ', at) + 2, at));
+      if (isFinite(n) && n >= 0) return n;
+    }
+    return null;
+  }
+
   function keptKey(key, groups, signed) {
     if (!signed || !Array.isArray(signed.products) || !signed.products.length) return true;
     var list = signed.products.map(function (p) { return typeof p === 'string' ? p : (p && p.name) || ''; });
