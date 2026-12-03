@@ -8477,6 +8477,31 @@ ${abyAdminNav('/admin/brokers')}
       <p class="sub" id="mktSub">Every firm we could work &mdash; including the ones that have never quoted.</p>
       <!-- ADD A LIST FROM AN EVENT (Eric, 2026-08-23). Shut by default: it is an occasional
            action and the list is the everyday one. -->
+      <!-- OPEN ITEMS FOR ERIC AND NIELS (Eric, 12-02-2026: "add items 1-8 either to that page or somewhere else on the
+           site so we have a record of it there and we can remove them from the open flags list"). A plain list, kept
+           here instead of in the project's open-items register. Edit this text when one is done. -->
+      <details style="margin:0 0 10px">
+        <summary style="cursor:pointer;font-size:13.5px;color:#1a5c3a;font-weight:600">
+          Open items for Eric and Niels &mdash; 8 data clean-up and business questions (as of 12-02-2026)</summary>
+        <ol style="margin:10px 0 0 18px;padding:0;font-size:13.5px;line-height:1.5">
+          <li><strong>Firms with no state.</strong> Niels marks which of the 616 firms with no state are not in Texas.
+            (Decided 12-02-2026: a broker who is also on the CE list gets one mark on their person record.)</li>
+          <li><strong>Location and priority on every firm.</strong> After item 1, every firm not marked becomes Texas.
+            The A/B/C priority column has never been filled in.</li>
+          <li><strong>18 firm names joined with a semicolon.</strong> Each needs a person to split or fix it; 9 of them are
+            scraps from the import (words like "doc", "to", "with no commission").</li>
+          <li><strong>Agency list tidy-up.</strong> About 5 same-name groups, 27 weaker groups, 44 rows holding two firms and
+            31 rows that are not firms. Eric and Niels together, using Tidy up below.</li>
+          <li><strong>The 1,296 active clients and the Summit lists.</strong> Is there a list of groups that left Summit?
+            And the 20 names that appear on both lists.</li>
+          <li><strong>Five agencies quote steadily with no clients on our books:</strong> Novaura, IMA, Daniel &amp; Henry,
+            Lockton, DSG. Real losses, or clients we have not seen? Needs ABY's client-by-broker export.</li>
+          <li><strong>The employer application.</strong> Niels's eight answers, and whether to add more questions on
+            eligibility.</li>
+          <li><strong>Standard prices for larger groups.</strong> Niels is working on them; they get loaded into the quote
+            tool when they arrive.</li>
+        </ol>
+      </details>
       <!-- TIDY UP. Shut by default: it is an occasional job and the list is the everyday thing.
            Loaded when it is opened, not with the page -- the same rule the analysis view now
            follows, because nobody should pay for a screen they are not looking at. -->
