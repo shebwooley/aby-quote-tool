@@ -1668,6 +1668,9 @@
     // SITE_LOCKED — before that, both hostnames returned a 401 login page and every downloaded
     // quote carried a broken ABY logo. The two changes ship together or neither works.
     body = body.replace('assets/images/aby-logo.png', 'https://abyquotes.com/assets/images/aby-logo.png');
+    // F-695 (11-23 review): the firm logo on a shared page is a RELATIVE /api/agency-logo/<id>, which is broken in a saved
+    // file opened from the employer's computer. Same answer as ABY's own logo: the branded address.
+    body = body.split('src="/api/agency-logo/').join('src="https://abyquotes.com/api/agency-logo/');
     // 11-23-2026 (review): the file carries the quote's own id (or its link's token), the proof that the signed copy is this
     // quote's. The body is drawn again here, so the id filled in on screen never reached the file.
     var linkTok = /^\/q\/([A-Za-z0-9]+)/.exec(window.location.pathname);
