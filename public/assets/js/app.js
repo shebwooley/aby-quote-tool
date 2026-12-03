@@ -1450,7 +1450,7 @@
     if (pdfBtn && pdfBtn.tagName === 'BUTTON') { pdfBtn.disabled = true; pdfBtn.textContent = 'Making PDF...'; }
     function done() { if (pdfBtn && pdfBtn.tagName === 'BUTTON') { pdfBtn.disabled = false; pdfBtn.textContent = label; } }
 
-    var printed = preparePdfClone(liveQuote.cloneNode(true), { shrink: false });
+    var printed = preparePdfClone(cloneWithState(liveQuote), { shrink: false });
     printed.innerHTML = printed.innerHTML.replace('assets/images/aby-logo.png', 'https://abyquotes.com/assets/images/aby-logo.png');
     fetch('assets/css/quote.css')
       .then(function (r) { return r.ok ? r.text() : ''; })
@@ -1482,7 +1482,7 @@
           alert('The PDF could not be made just now. Please try again in a moment.');
           return;
         }
-        html2pdf().set(pdfOptions(filename)).from(preparePdfClone(liveQuote.cloneNode(true))).save();
+        html2pdf().set(pdfOptions(filename)).from(preparePdfClone(cloneWithState(liveQuote))).save();
       });
   }
 
@@ -1521,6 +1521,29 @@
     document.body.removeChild(holder);
     holder.removeChild(element);
     return element;
+  }
+
+  // F-695 (11-23 review): a copy of the page keeps what the HTML says, not what was picked or typed, so the PDF showed
+  // the first option on the signing page beside another option's total, and a typed address came out blank. The copy
+  // now carries every box's current state as the attributes the printer reads.
+  function cloneWithState(src) {
+    var copy = src.cloneNode(true);
+    var from = src.querySelectorAll('input, select, textarea'), to = copy.querySelectorAll('input, select, textarea');
+    for (var i = 0; i < from.length && i < to.length; i++) {
+      var a = from[i], b = to[i];
+      if (a.tagName === 'SELECT') {
+        Array.prototype.forEach.call(b.options, function (o, k) {
+          if (a.options[k] && a.options[k].selected) o.setAttribute('selected', 'selected'); else o.removeAttribute('selected');
+        });
+      } else if (a.tagName === 'TEXTAREA') {
+        b.textContent = a.value;
+      } else if (a.type === 'checkbox' || a.type === 'radio') {
+        if (a.checked) b.setAttribute('checked', 'checked'); else b.removeAttribute('checked');
+      } else if (a.type !== 'file' && a.type !== 'password') {
+        b.setAttribute('value', a.value);
+      }
+    }
+    return copy;
   }
 
   function preparePdfClone(element, opts) {
@@ -1853,7 +1876,8 @@
   // whether their quote was discounted.
   function wireEmployerCounts(root) {
     var boxes = root.querySelectorAll('.emp-count');
-    if (!boxes.length) return;
+    // F-695 (11-23 review): this returned when the quote had no headcount box, so on a POP + ACA quote the
+    // additional-EIN and state-filing quantities further down were never wired and their amounts never moved.
 
     // USE THE HOUSE FORMATTERS. Rolling a local one printed the agreed rate as "$2.7" and the
     // recomputed fee as "$210.6" -- the same defect fixed in the ABY overlay hours earlier, made
