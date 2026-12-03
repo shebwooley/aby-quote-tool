@@ -13864,9 +13864,10 @@ async function handleBrokerQuoteLink(request, env) {
   let body; try { body = await request.json(); } catch { return jsonResp({ error: 'Bad request' }, 400); }
   const id = String((body && body.quoteId) || '').trim().slice(0, 80);
   if (!id) return jsonResp({ error: 'Which quote?' }, 400);
-  const q = await env.DB.prepare('SELECT id, broker_email FROM quotes WHERE id = ?').bind(id).first();
-  const owner = q ? String(q.broker_email || '').trim().toLowerCase() : '';
-  if (!owner || !(await brokerSeesOwner(env, me, owner))) return jsonResp({ error: 'Not found' }, 404);
+  const q = await env.DB.prepare('SELECT id, broker_email, agency_id FROM quotes WHERE id = ?').bind(id).first();
+  // F-695 (12-02-2026): the same rule as saving over it (brokerMaySave): who may see it, plus the login that saved it,
+  // so an assistant who quotes under a producer's email can copy the link to the quote they just ran.
+  if (!q || !(await brokerMaySave(env, me, q))) return jsonResp({ error: 'Not found' }, 404);
   return handleShareQuote(id, env, new URL(request.url));
 }
 

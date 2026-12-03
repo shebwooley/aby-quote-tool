@@ -56,6 +56,16 @@ db.exec("UPDATE agencies SET share_quotes = 0 WHERE id = 'A'");
 ok("an assistant saves and re-saves a quote under a producer's email",
   (await save(asst, 'TX261123-2222-C')).status === 200 && (await save(asst, 'TX261123-2222-C', { clientName: 'Again' })).status === 200);
 
+// COPY SHARE LINK FROM THE QUOTE PAGE (F-695, 12-02-2026): the staff address refuses a broker, the broker's own address answers.
+const idOf = (no) => db.prepare('SELECT id FROM quotes WHERE quote_number = ?').get(no).id;
+ok('a broker on the staff-only share address is refused (the page then tries their own)',
+  (await call('/api/quotes/' + idOf(N) + '/share', 'POST', null, ann)).status === 401);
+const lk = await call('/api/broker/quote-link', 'POST', { quoteId: idOf(N) }, ann);
+ok('a broker gets the link to their own quote', lk.status === 200 && /\/q\/[a-z2-9]{16}$/.test((await lk.json()).url || ''));
+ok("an assistant gets the link to a quote they ran under a producer's email",
+  (await call('/api/broker/quote-link', 'POST', { quoteId: idOf('TX261123-2222-C') }, asst)).status === 200);
+ok("another firm's broker gets no link", (await call('/api/broker/quote-link', 'POST', { quoteId: idOf(N) }, bob)).status === 404);
+
 // THE LOG'S VALUE (Eric, 11-24-2026): a re-run moves it, whether or not anything else changed; a save with no value keeps it.
 const V = 'TX261124-3333-C', worth = () => db.prepare('SELECT first_year_value v FROM quotes WHERE quote_number=?').get(V).v;
 await save(ann, V, { firstYearValue: 1660 });
@@ -69,7 +79,7 @@ ok('...and a save without a value keeps it', worth() === 1700);
 
 // THE EIN ON THE AUTHORIZATION (Eric, 11-24-2026): kept formatted, the column makes itself, a bad one never loses the signature.
 db.exec("CREATE TABLE IF NOT EXISTS commitments (id TEXT, quote_number TEXT, submitted_at TEXT, employer_name TEXT, address TEXT, city_state_zip TEXT, auth_signer TEXT, auth_title TEXT, auth_email TEXT, auth_phone TEXT, hr_contact TEXT, hr_title TEXT, hr_email TEXT, hr_phone TEXT, start_date TEXT, accepted_print TEXT, accepted_sign TEXT, products TEXT, client_id TEXT, broker_email TEXT, quote_id TEXT, share_token TEXT, notified_at TEXT, notify_error TEXT)");
-const sign = async (name, ein) => { const x = await call('/api/commitments', 'POST', { quoteNumber: 'TX261124-9999-C', employerName: name, products: ['COBRA'], ein }); return x.status === 200; };
+const sign = async (name, ein) => { const x = await call('/api/commitments', 'POST', { quoteNumber: 'TX261124-9999-C', employerName: name, authSigner: 'Pat Signer', products: ['COBRA'], ein }); return x.status === 200; };
 ok('a signature with no EIN saves before the column exists', await sign('E0', '') && !!db.prepare("SELECT id FROM commitments WHERE employer_name='E0'").get());
 ok('an EIN is kept, formatted', await sign('E1', '123456789') && db.prepare("SELECT ein e FROM commitments WHERE employer_name='E1'").get().e === '12-3456789');
 ok('a wrong-length EIN is dropped and the signature kept', await sign('E2', '12-34') && db.prepare("SELECT ein e FROM commitments WHERE employer_name='E2'").get().e === null);

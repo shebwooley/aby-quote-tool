@@ -1342,6 +1342,13 @@
     btn.textContent = 'Creating...';
     try {
       var r = await fetch('/api/quotes/' + id + '/share', { method: 'POST' });
+      // F-695 (11-23 review): that address is ABY staff only, so a signed-in BROKER's button always got
+      // "Session expired". A refusal there is retried on the broker's own address, which applies the same
+      // who-may-open rule as their quote list (and the same adjusted / outside-Texas refusals).
+      if (r.status === 401) {
+        r = await fetch('/api/broker/quote-link', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quoteId: String(id) }) });
+      }
       var d = await r.json().catch(function () { return {}; });
       if (!r.ok) {
         // ⛔ SAY WHY. The server refuses a link for a quote carrying a price adjustment, because
