@@ -201,6 +201,19 @@ console.log('SECURE UPLOAD (C18)\n');
   check('delete: the 90-day purge does not touch a file ABY already deleted', p.deleted === 0, JSON.stringify(p));
 }
 
+// F-695 (11-23 review): if the row cannot be written after the file is stored, the stored file is removed.
+{
+  const { env, db } = fresh();
+  await handleUpload(TOKEN, up(TOKEN, 'census', 'census.xlsx', new Uint8Array([1])), env, null, null); // makes the table
+  const realPrepare = env.DB.prepare;
+  env.DB.prepare = (sql) => /^INSERT INTO app_uploads/.test(sql) ? { bind() { return { async run() { throw new Error('D1 down'); } }; } } : realPrepare(sql);
+  const before = env.UPLOADS.m.size;
+  const r = await handleUpload(TOKEN, up(TOKEN, 'census', 'census2.xlsx', new Uint8Array([1, 2])), env, null, null);
+  check('a failed row write answers 500', r.status === 500, r.status);
+  check('a failed row write leaves no unlisted file in the bucket', env.UPLOADS.m.size === before, before + ' -> ' + env.UPLOADS.m.size);
+  db.close();
+}
+
 check('a path in a file name is stripped', cleanFileName('..%2F..%2Fetc%2Fpasswd.csv') === 'passwd.csv', cleanFileName('..%2F..%2Fetc%2Fpasswd.csv'));
 
 // The routes: the download and the admin list must sit behind withAuth; the link routes must not offer a download.
