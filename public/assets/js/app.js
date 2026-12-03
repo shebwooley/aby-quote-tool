@@ -1439,9 +1439,7 @@
 
     // The PDF is a client artifact too. It strips `.no-print` (which is how the internal
     // notes box stays out of it), so the same disclosure gap applies -- tell the broker.
-    noticeIfClientFileCarriesWarnings(
-      ABYQuote.engine.calculateAll(expandSelections(form.selections), form.commissioned)
-    );
+    noticeIfClientFileCarriesWarnings(pricedAsShown(form));
 
     var clientPart = (form.clientName || 'Quote').replace(/[^a-zA-Z0-9 ]/g, '').trim().replace(/\s+/g, ' ');
     var filename = clientPart + ' - ' + quoteNumber + '.pdf';
@@ -1675,9 +1673,17 @@
     return o;
   }
 
+  // 12-03-2026 (11-23 review, 'Download buttons re-price at click'): a download re-ran the engine when clicked, so a state or
+  // ABY adjustment changed AFTER Generate reached the file while the screen still showed the old figures. The file now uses
+  // the figures the screen was drawn from (the same snapshot a shared link serves); with none, it prices as before.
+  function pricedAsShown(form) {
+    var shown = window.__abyResolvedPricing;
+    if (Array.isArray(shown) && shown.length) return JSON.parse(JSON.stringify(shown));
+    return ABYQuote.engine.calculateAll(expandSelections(form.selections), form.commissioned);
+  }
+
   function downloadQuoteAsHtml(form, quoteNumber) {
-    var expanded = expandSelections(form.selections);
-    var results = ABYQuote.engine.calculateAll(expanded, form.commissioned);
+    var results = pricedAsShown(form);
     noticeIfClientFileCarriesWarnings(results);
     // 🔴 THIS CALL IS WHY authRenderOpts EXISTS. It used to build its own options object and so
     // never carried the signature -- the downloaded file showed a blank employer form on a
