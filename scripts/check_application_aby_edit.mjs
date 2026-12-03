@@ -103,8 +103,24 @@ await handleSaveApplication(TOKEN, new Request('https://x.test', { method: 'POST
   answers: { 'co.legalName': 'Test Employer', 'notes.anythingElse': 'The employer rewrote it' } }) }), env);
 check('an employer save keeps no stray marks key in their answers', (await get()).answers._aby === undefined, '');
 
+// F-695 (11-23 review): an ABY answer the employer leaves AS IS and then signs again is the employer's signed answer.
+await handleAdminReopenApplication(new Request('https://x.test', { method: 'POST', body: JSON.stringify({ cid: 'c1' }) }), env);
+db.prepare("UPDATE applications SET status = 'submitted' WHERE share_token = ?").run(TOKEN);
+await admin({ 'co.legalName': 'Test Employer', 'notes.anythingElse': 'ABY wrote this again' });
+check('(setup) ABY\'s answer is marked before the re-signature', !!(await get()).abyAdded['notes.anythingElse'], '');
+await handleAdminReopenApplication(new Request('https://x.test', { method: 'POST', body: JSON.stringify({ cid: 'c1' }) }), env);
+r = await handleSubmitApplication(TOKEN, new Request('https://x.test', { method: 'POST', body: JSON.stringify({
+  submittedBy: 'Pat Employer', submittedEmail: 'pat@example.invalid', confirmed: true, signatureImage: SIG,
+  answers: { 'co.legalName': 'Test Employer', 'notes.anythingElse': 'ABY wrote this again' } }) }), env, null, null);
+after = await get();
+check('after the employer signs again, ABY\'s unchanged answer is no longer marked "Added by ABY"',
+  r.status === 200 && after.answers['notes.anythingElse'] === 'ABY wrote this again' && Object.keys(after.abyAdded || {}).length === 0,
+  r.status + ' ' + JSON.stringify(after.abyAdded));
+const ex2 = await applicationForExport(env, TOKEN);
+check('...and the export carries no ABY mark for it', !(ex2.aby_added && ex2.aby_added['notes.anythingElse']), JSON.stringify(ex2.aby_added));
+
 // Eric, 10-07-2026: "definitely don't keep that for anything we answer before it's submitted."
-const T2 = 'zyxwvutsrqpnmkjh';
+const T2 ='zyxwvutsrqpnmkjh';
 db.prepare('INSERT INTO quotes VALUES (?,?,?,?,?,?,?,?,?,?)').run('q2', 'TX000002-TEST-C', 'Paper Co', '2027-01-01',
   'Broker', 'Agency', '', 'b@example.invalid', JSON.stringify([{ id: 'hra', name: 'Health Reimbursement Arrangement' }]), T2);
 db.prepare('INSERT INTO commitments (id, share_token, submitted_at, employer_name, products) VALUES (?,?,?,?,?)')
