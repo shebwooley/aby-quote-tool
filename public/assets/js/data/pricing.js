@@ -731,8 +731,9 @@ function buildOutsideTexas(tx) {
 
       // Everything else: Texas per-participant rates, a $100 monthly floor, and the
       // STANDARD admin setup/renewal lifted. Anything priced differently is left alone.
-      applyOutside(p, isComm);
-      if (p.packages) Object.keys(p.packages).forEach(function (k) { applyOutside(p.packages[k], isComm); });
+      var lifted = applyOutside(p, isComm);
+      if (p.packages) Object.keys(p.packages).forEach(function (k) { if (applyOutside(p.packages[k], isComm)) lifted = true; });
+      outsideNotes(p, isComm, lifted);
     });
   });
 
@@ -754,6 +755,7 @@ function buildOutsideTexas(tx) {
     // A blanket rule would have cut POP full from $550 to $250.
     var standard = isComm ? 125 : 100;   // what Texas charges for standard admin
     var lifted   = isComm ? 250 : 200;   // what it becomes outside Texas
+    var moved = node.setupFee === standard || node.renewalFee === standard;
     if (node.setupFee === standard) node.setupFee = lifted;
     if (node.renewalFee === standard) node.renewalFee = lifted;
     (node.monthlyTiers || []).forEach(function (t) {
@@ -761,6 +763,23 @@ function buildOutsideTexas(tx) {
       // unchanged and only their minimum moves.
       if (t.type === 'flat') { if (t.amount < 100) t.amount = 100; if (t.minMonthly != null) t.minMonthly = 100; }
       else { t.minMonthly = 100; }
+    });
+    return moved;
+  }
+
+  // F-695 (11-23 review): the notes are written with the TEXAS figures in them ("The $125 plan setup and annual
+  // renewal fee includes...", "The minimum monthly fee is $75."), so an Outside Texas quote printed a price beside
+  // a note quoting another. The note follows the price it describes: the standard setup only where it was lifted,
+  // and a minimum under the $100 floor becomes the floor.
+  function outsideNotes(p, isComm, lifted) {
+    if (!Array.isArray(p.notes)) return;
+    var standard = isComm ? 125 : 100, to = isComm ? 250 : 200;
+    p.notes = p.notes.map(function (n) {
+      var out = String(n);
+      if (lifted) out = out.split('$' + standard + ' plan setup').join('$' + to + ' plan setup');
+      return out.replace(/(minimum monthly (?:administration )?fee is )\$(\d+(?:\.\d+)?)/g, function (m, lead, amt) {
+        return Number(amt) < 100 ? lead + '$100' : m;
+      });
     });
   }
 }
