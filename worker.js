@@ -722,7 +722,8 @@ async function handleSaveQuote(request, env, ctx) {
   let existing = null;
   try {
     existing = await env.DB.prepare(
-      'SELECT id, revision, client_name, effective_date, commission_included, products, state, adjustment FROM quotes WHERE quote_number = ?'
+      'SELECT id, revision, client_name, effective_date, commission_included, products, state, adjustment, ' +
+      'broker_name, broker_agency, broker_phone, broker_email, rep_name, rep_phone, rep_email FROM quotes WHERE quote_number = ?'
     ).bind(saveNumber).first();
   } catch (err) {
     // A pre-migration database has no `revision` column. Treat that as "not found" rather than
@@ -745,7 +746,15 @@ async function handleSaveQuote(request, env, ctx) {
       Number(existing.commission_included) === (commissionIncluded ? 1 : 0) &&
       String(existing.products || '') === productsJson &&
       String(existing.state || 'TX') === stateCode &&
-      String(existing.adjustment || '') === String(adjustmentJson || '');
+      String(existing.adjustment || '') === String(adjustmentJson || '') &&
+      // F-695 (11-23 review): a re-run that only corrected the broker's phone or email, or switched the rep, counted as
+      // "unchanged" and saved nothing, so the log and the share link kept the old details. A filled-in field that
+      // differs is a change; a blank one is not (the UPDATE below keeps the stored value for a blank, on purpose).
+      [['broker_name', brokerName], ['broker_agency', brokerAgency], ['broker_phone', brokerPhone], ['broker_email', brokerEmail],
+       ['rep_name', repName], ['rep_phone', repPhone], ['rep_email', repEmail]].every(function (f) {
+        var v = String(f[1] == null ? '' : f[1]).trim();
+        return v === '' || v === String(existing[f[0]] == null ? '' : existing[f[0]]).trim();
+      });
   }
 
   if (!existing) {

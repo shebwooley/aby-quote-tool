@@ -77,6 +77,18 @@ ok('...and a re-open with nothing else changed corrects it', worth() === 1700);
 await save(ann, V, { products: [{ id: 'fsa' }] });
 ok('...and a save without a value keeps it', worth() === 1700);
 
+// A RE-RUN THAT ONLY CORRECTS THE BROKER OR THE REP (F-695, 11-23 review): it was "unchanged" and saved nothing.
+const R = 'TX261202-4444-C', row = () => db.prepare('SELECT broker_phone p, broker_email e, rep_name r, rep_phone rp, revision v FROM quotes WHERE quote_number=?').get(R);
+await save(ann, R, { brokerPhone: '(817) 555-0100', repName: 'Niels Christiansen', repPhone: '(817) 555-0001' });
+await save(ann, R, { brokerPhone: '(817) 555-0199', repName: 'Niels Christiansen', repPhone: '(817) 555-0001' });
+ok("a re-run that only corrects the broker's phone saves it", row().p === '(817) 555-0199' && row().v === 2);
+await save(ann, R, { brokerPhone: '(817) 555-0199', repName: 'Eric Johnson', repPhone: '(817) 366-7536' });
+ok('a re-run that only switches the rep saves the new rep', row().r === 'Eric Johnson' && row().rp === '(817) 366-7536' && row().v === 3);
+await save(ann, R, { brokerPhone: '(817) 555-0199', repName: 'Eric Johnson', repPhone: '(817) 366-7536' });
+ok('...a re-open with nothing changed still leaves no trace', row().v === 3);
+await save(ann, R, { brokerPhone: '', repName: '' });
+ok('...and a blank field keeps the stored one (no new revision)', row().p === '(817) 555-0199' && row().r === 'Eric Johnson' && row().v === 3);
+
 // THE EIN ON THE AUTHORIZATION (Eric, 11-24-2026): kept formatted, the column makes itself, a bad one never loses the signature.
 db.exec("CREATE TABLE IF NOT EXISTS commitments (id TEXT, quote_number TEXT, submitted_at TEXT, employer_name TEXT, address TEXT, city_state_zip TEXT, auth_signer TEXT, auth_title TEXT, auth_email TEXT, auth_phone TEXT, hr_contact TEXT, hr_title TEXT, hr_email TEXT, hr_phone TEXT, start_date TEXT, accepted_print TEXT, accepted_sign TEXT, products TEXT, client_id TEXT, broker_email TEXT, quote_id TEXT, share_token TEXT, notified_at TEXT, notify_error TEXT)");
 const sign = async (name, ein) => { const x = await call('/api/commitments', 'POST', { quoteNumber: 'TX261124-9999-C', employerName: name, authSigner: 'Pat Signer', products: ['COBRA'], ein }); return x.status === 200; };
