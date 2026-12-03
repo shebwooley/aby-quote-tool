@@ -220,9 +220,12 @@
       if (saved && saved.id) {
         window.__abySavedQuoteId = saved.id;
         document.dispatchEvent(new CustomEvent('aby:quote-saved', { detail: { id: saved.id } }));
+        return true;
       }
+      return false;
     } catch (_) {
       // Silently swallow — a failed save should never affect the broker's workflow
+      return false;
     }
   }
 
@@ -305,7 +308,10 @@
       window.__abySavedQuoteId = null;
       var sb = document.getElementById('shareBtn'); if (sb) { sb.hidden = true; sb.onclick = null; }
       var idf = document.getElementById('quoteIdField'); if (idf) idf.value = '';
-      saveQuote(qNum);
+      // 12-03-2026 (11-23 review, 'failed save not retried on re-run'): the key was remembered BEFORE the save
+      // answered, so after a failed save, pressing Generate again with the same inputs was skipped as "already
+      // saved" and the quote was never saved. A save that did not land now forgets the key, so a re-run retries.
+      saveQuote(qNum).then(function (ok) { if (!ok && lastSavedKey === key) lastSavedKey = null; });
     });
 
     observer.observe(output, { childList: true, subtree: true });

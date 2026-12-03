@@ -2329,6 +2329,10 @@
     prePopulateFromRerun();
     prefillFromBrokerAccount();
 
+    // 12-03-2026 (11-23 review, 'view-only flag can swallow a save'): the View Quote flag was cleared only by the
+    // render it was meant to skip. If that automatic render never happened (a field it could not price), the flag
+    // stayed up and swallowed the broker's next real Generate. A Generate the broker presses is never view-only.
+    formEl.addEventListener('submit', function () { window.__abyReadOnly = false; }, true);
     formEl.addEventListener('submit', generateQuote);
     var resetBtn = document.getElementById('resetBtn');
     if (resetBtn) resetBtn.addEventListener('click', resetForm);
