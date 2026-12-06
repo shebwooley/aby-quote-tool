@@ -18,7 +18,7 @@ from collections import Counter, defaultdict
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-XLSX = r"C:\Users\eric\OneDrive\Desktop\More ABY\ABY Quote Log 2024-2026.xlsx"
+XLSX = r"C:\Users\eric\OneDrive\Desktop\ONE FOLDER\ABY\More ABY\ABY Quote Log 2024-2026.xlsx"  # moved from the Desktop 12-06-2026
 REPO = r"C:\Users\eric\dev\aby-quote-tool"
 OUT = os.path.join(REPO, "scripts", "_import_out")
 
