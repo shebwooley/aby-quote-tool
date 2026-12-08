@@ -17211,7 +17211,6 @@ function adminGuideHTML() {
     ADMIN_HEADER_CSS +
     'main{max-width:56em;margin:26px auto 80px;padding:0 22px}' +
     '.doc{background:#fff;border:1px solid #dfe5ec;border-radius:10px;padding:34px 40px}' +
-    '.doc>*{max-width:46em}' +
     'h1{font-size:27px;line-height:1.25;margin:0 0 6px}' +
     'h2{font-size:20px;margin:38px 0 10px;padding-top:20px;border-top:1px solid #eef2f6}' +
     'h2:first-of-type{border-top:0;padding-top:0}' +
@@ -19229,7 +19228,7 @@ tr.detail-row td{background:#f5fbf6;padding:0;border-top:none;border-bottom:2px 
    early and the parse error would land on an innocent line further down. The page checker caught
    exactly that here on the first attempt, which is what it was rebuilt for. */
 .detail-manual-note{margin:0;padding:10px 16px 0;border-top:1px solid #e4eee8;
-                    font-size:.82rem;color:#44546a;max-width:52rem}
+                    font-size:.82rem;color:#44546a}
 .detail-manual-note + .detail-actions{border-top:none;padding-top:8px}
 /* 🔴 RAISED FROM 680px TO 900px, 2026-08-18. Between the old breakpoint and roughly 950px the
    seven-column table could not fit and was being CLIPPED -- that is where "Ran By is off the page"
