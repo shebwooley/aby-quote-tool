@@ -39,7 +39,7 @@
 .aby-proposal .hero { position: relative; padding: 44px 34px 38px; background: radial-gradient(circle at 15% 10%, rgba(106,168,79,.20), transparent 28%), linear-gradient(135deg, var(--aby-blue-dark) 0%, var(--aby-blue) 70%, #3a72c0 100%); color: #ffffff; }
 .aby-proposal .eyebrow { display: inline-block; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 14px; }
 .aby-proposal .hero h1 { margin: 0 0 12px; font-size: clamp(28px, 5vw, 46px); line-height: 1.05; letter-spacing: -.035em; color: #fff; }
-.aby-proposal .hero p { max-width: 850px; margin: 0 0 8px; font-size: 17px; color: rgba(255,255,255,.9); }
+.aby-proposal .hero p { margin: 0 0 8px; font-size: 17px; color: rgba(255,255,255,.9); }
 .aby-proposal .hero p:last-of-type { margin-bottom: 0; }
 .aby-proposal .hero-lead strong { font-size: 18px; }
 .aby-proposal .hero-meta { display: flex; flex-wrap: wrap; gap: 22px; margin-top: 20px; }

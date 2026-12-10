@@ -443,7 +443,6 @@ button.print:hover { background: var(--aby-shaded); }
   background: #fff8f7;
   padding: 20px 24px;
   color: #4a1512;
-  max-width: 780px;
 }
 
 .over-ceiling-notice h3 {
